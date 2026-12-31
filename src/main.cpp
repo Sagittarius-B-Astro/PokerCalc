@@ -46,13 +46,34 @@ struct Args {
     return v;
   }
 };
-static Args parse_args(int argc, char** argv, int start) {
+// Reads --key value pairs. Rejects options the command does not know, options with no
+// value, and repeats of anything except --opp, so a typo cannot silently change the result.
+static Args parse_args(int argc, char** argv, int start, const std::vector<std::string>& allowed) {
   Args a;
-  for (int i = start; i + 1 < argc; i += 2) {
-    if (std::strncmp(argv[i], "--", 2) != 0) throw std::invalid_argument(std::string("expected --option, got ") + argv[i]);
-    a.kv.emplace(argv[i] + 2, argv[i + 1]);
+  for (int i = start; i < argc; i += 2) {
+    const std::string opt = argv[i];
+    if (opt.compare(0, 2, "--") != 0) throw std::invalid_argument("expected --option, got " + opt);
+    const std::string key = opt.substr(2);
+    if (std::find(allowed.begin(), allowed.end(), key) == allowed.end())
+      throw std::invalid_argument("unknown option " + opt);
+    if (i + 1 >= argc || std::strncmp(argv[i + 1], "--", 2) == 0)
+      throw std::invalid_argument("option " + opt + " needs a value");
+    if (key != "opp" && a.kv.count(key)) throw std::invalid_argument("option " + opt + " given twice");
+    a.kv.emplace(key, argv[i + 1]);
   }
   return a;
+}
+
+// Reads a whole number that is at least `min`. std::stoull alone is not enough: it turns
+// "-5" into about 1.8e19 and reads "10abc" as 10.
+static uint64_t count_arg(const Args& a, const std::string& key, const std::string& fallback, uint64_t min) {
+  const std::string v = a.get(key, fallback);
+  const std::string rule = "--" + key + " must be a whole number of at least " + std::to_string(min) + ", got '" + v + "'";
+  if (v.empty() || v.find_first_not_of("0123456789") != std::string::npos) throw std::invalid_argument(rule);
+  uint64_t n = 0;
+  try { n = std::stoull(v); } catch (const std::out_of_range&) { throw std::invalid_argument("--" + key + " is too large: " + v); }
+  if (n < min) throw std::invalid_argument(rule);
+  return n;
 }
 
 static std::vector<Card> board_arg(const std::string& s) {
@@ -95,8 +116,10 @@ static int cmd_equity(const Args& a) {
   for (const std::string& o : a.all("opp")) opps.push_back(parse_range(o));
   if (opps.empty()) opps.push_back(Range{});  // default: one random opponent
   const std::string method = a.get("method", "hybrid");
-  const uint64_t samples = std::stoull(a.get("samples", "200000"));
-  const uint64_t seed = std::stoull(a.get("seed", "1"));
+  if (method != "exact" && method != "mc" && method != "hybrid")
+    throw std::invalid_argument("--method must be exact, mc or hybrid, got '" + method + "'");
+  const uint64_t samples = count_arg(a, "samples", "200000", 2);  // 2 = fewest that give a standard error
+  const uint64_t seed = count_arg(a, "seed", "1", 0);
 
   double t0 = now();
   EquityResult r = method == "exact" ? exact_equity(hero, board, opps)
@@ -127,8 +150,8 @@ static int cmd_score() {
 //   river / turn labels are EXACT (hybrid enumerates every runout),
 //   flop / preflop labels are stratified Monte Carlo with a reported standard error.
 static int cmd_gen(const Args& a) {
-  const long n = std::stol(a.get("n", "1000"));
-  const uint64_t seed = std::stoull(a.get("seed", "1"));
+  const long n = long(count_arg(a, "n", "1000", 1));
+  const uint64_t seed = count_arg(a, "seed", "1", 0);
   const std::string out = a.get("out", "dataset.csv");
   FILE* fp = std::fopen(out.c_str(), "w");
   if (!fp) throw std::runtime_error("cannot write " + out);
@@ -256,12 +279,12 @@ int main(int argc, char** argv) {
       return 2;
     }
     const std::string cmd = argv[1];
-    Args a = parse_args(argc, argv, 2);
-    if (cmd == "equity") return cmd_equity(a);
-    if (cmd == "score") return cmd_score();
-    if (cmd == "gen-dataset") return cmd_gen(a);
-    if (cmd == "approx") return cmd_approx(a);
-    if (cmd == "approx-eval") return cmd_approx_eval(a);
+    auto args = [&](std::vector<std::string> allowed) { return parse_args(argc, argv, 2, allowed); };
+    if (cmd == "equity") return cmd_equity(args({"hero", "board", "opp", "method", "samples", "seed"}));
+    if (cmd == "score") { args({}); return cmd_score(); }
+    if (cmd == "gen-dataset") return cmd_gen(args({"n", "seed", "out"}));
+    if (cmd == "approx") return cmd_approx(args({"weights", "hero", "board"}));
+    if (cmd == "approx-eval") return cmd_approx_eval(args({"weights", "data"}));
     std::fprintf(stderr, "unknown command: %s\n", cmd.c_str());
     return 2;
   } catch (const std::exception& e) {
