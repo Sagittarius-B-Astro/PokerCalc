@@ -40,6 +40,11 @@ std::string card_str(Card c);
 //   "AK" both   "TT+" pairs TT..AA   "ATs+" ATs,AJs,AQs,AKs   "random" = any hand
 Range parse_range(const std::string& spec);
 
+// Throws std::invalid_argument unless hero has 2 cards, the board has 0, 3, 4 or 5, and no
+// card repeats. Every estimator calls it; the neural network must call it too, because a
+// network returns a plausible-looking number even for an impossible hand.
+void check_deal(const std::vector<Card>& hero, const std::vector<Card>& board);
+
 // ---- estimators -----------------------------------------------------------
 // opps[i] is opponent i's range (empty = random hand). Cards must all be distinct.
 EquityResult exact_equity(const std::vector<Card>& hero, const std::vector<Card>& board,

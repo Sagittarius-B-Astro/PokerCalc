@@ -21,7 +21,7 @@ clean:
 wasm:
 	em++ -O3 -std=c++17 -I src \
 	  src/equity.cpp src/features.cpp src/approx.cpp src/wasm_bindings.cpp \
-	  --bind \
+	  --bind -fwasm-exceptions \
 	  -s MODULARIZE=1 \
 	  -s EXPORT_NAME=createPokerModule \
 	  -s ALLOW_MEMORY_GROWTH=1 \
@@ -32,3 +32,6 @@ wasm:
 	  --preload-file data/approx_weights_s3.bin \
 	  --preload-file data/approx_weights.bin \
 	  -o docs/poker.js
+
+test-wasm:
+	node tests/test_wasm.mjs

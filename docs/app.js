@@ -150,7 +150,12 @@ function syncWarnings() {
 
 /* ============================================================ Output render */
 function renderError(msg) {
-  outputEl.innerHTML = `<div class="output-empty" style="color:#fca5a5">${msg}</div>`;
+  // textContent, not innerHTML: engine messages quote what the user typed.
+  const el = document.createElement('div');
+  el.className = 'output-empty';
+  el.style.color = '#fca5a5';
+  el.textContent = msg;
+  outputEl.replaceChildren(el);
 }
 
 function renderResult(r, dt) {
@@ -276,9 +281,14 @@ async function calculate() {
   if (boardCards === null) errs.push('Board contains an invalid card.');
   else if (![0, 3, 4, 5].includes(boardCards.length))
     errs.push('Board needs 0, 3, 4 or 5 cards.');
-  if (errs.length) { renderError(errs.join(' ')); return; }
 
   const oppSpecs = opps.length ? opps : ['random'];
+  // The network was only trained against one random hand, so refuse anything else instead of
+  // ignoring the opponent list.
+  if (method === 'approx' && (oppSpecs.length > 1 || !/^(random|any)$/i.test(oppSpecs[0])))
+    errs.push('Network approximation only works against one random opponent. Use hybrid or Monte Carlo for ranges or several opponents.');
+  if (errs.length) { renderError(errs.join(' ')); return; }
+
   const samples  = Math.max(2, parseInt(samplesInput.value, 10) || 200000);
   const seed     = parseInt(seedInput.value, 10) || 1;
   const weights  = weightsInput.value.trim();
