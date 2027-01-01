@@ -173,6 +173,7 @@ static int cmd_gen(const Args& a) {
 static int cmd_approx(const Args& a) {
   auto hero = parse_cards(a.get("hero"));
   auto board = board_arg(a.get("board"));
+  check_deal(hero, board);
   std::vector<Net> nets = load_nets(a.get("weights"));
   const int nb = int(board.size());
   const int street = street_of(nb);

@@ -68,7 +68,11 @@ Range parse_range(const std::string& spec) {
     double w = 1.0;
     size_t colon = tok.find(':');
     if (colon != std::string::npos) {
-      w = std::stod(tok.substr(colon + 1));
+      const std::string ws = tok.substr(colon + 1);
+      size_t used = 0;
+      try { w = std::stod(ws, &used); } catch (const std::exception&) { used = 0; }
+      if (used == 0 || used != ws.size() || !std::isfinite(w) || w < 0)
+        throw std::invalid_argument("bad range weight: '" + ws + "'");
       tok = tok.substr(0, colon);
     }
     std::string low = tok;
@@ -106,9 +110,24 @@ Range parse_range(const std::string& spec) {
           }
     }
   }
+  // An empty Range means "any two cards", so returning one here would quietly turn a typo
+  // such as "," into a random opponent.
+  if (table.empty()) throw std::invalid_argument("empty range (use \"random\" for any two cards)");
   Range out;
   for (auto& kv : table) out.push_back({Card(kv.first.first), Card(kv.first.second), kv.second});
   return out;
+}
+
+void check_deal(const std::vector<Card>& hero, const std::vector<Card>& board) {
+  if (hero.size() != 2) throw std::invalid_argument("hero needs exactly 2 cards");
+  if (!(board.empty() || board.size() == 3 || board.size() == 4 || board.size() == 5))
+    throw std::invalid_argument("board must have 0, 3, 4 or 5 cards");
+  uint64_t seen = 0;
+  for (const auto* cards : {&hero, &board})
+    for (Card c : *cards) {
+      if (seen & (1ULL << c)) throw std::invalid_argument("duplicate card: " + card_str(c));
+      seen |= 1ULL << c;
+    }
 }
 
 // ===========================================================================
@@ -181,16 +200,14 @@ struct Setup {
 
 Setup make_setup(const std::vector<Card>& hero, const std::vector<Card>& board,
                  const std::vector<Range>& opps) {
-  if (hero.size() != 2) throw std::invalid_argument("hero needs exactly 2 cards");
-  if (!(board.empty() || board.size() == 3 || board.size() == 4 || board.size() == 5))
-    throw std::invalid_argument("board must have 0, 3, 4 or 5 cards");
+  check_deal(hero, board);
   if (opps.empty()) throw std::invalid_argument("need at least one opponent");
   Setup s;
   s.hero[0] = hero[0]; s.hero[1] = hero[1];
   s.board = board;
   s.need = 5 - int(board.size());
-  for (Card c : hero) { if (s.dead & bit(c)) throw std::invalid_argument("duplicate card"); s.dead |= bit(c); }
-  for (Card c : board) { if (s.dead & bit(c)) throw std::invalid_argument("duplicate card"); s.dead |= bit(c); }
+  for (Card c : hero) s.dead |= bit(c);
+  for (Card c : board) s.dead |= bit(c);
   if (52 - __builtin_popcountll(s.dead) < int(2 * opps.size()) + s.need)
     throw std::invalid_argument("not enough cards left in the deck");
   for (const Range& r : opps) {

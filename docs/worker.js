@@ -47,6 +47,7 @@ self.onmessage = (ev) => {
     else if (d.method === 'approx') result = engine.approx(d.weights, d.hero, d.board);
     else throw new Error('unknown method: ' + d.method);
     const dt = performance.now() - t0;
+    if (result.error) throw new Error(result.error);   // the engine reports bad input here
     self.postMessage({ id: d.id, type: 'result', result, dt });
   } catch (err) {
     self.postMessage({ id: d.id, type: 'error', message: err.message || String(err) });

@@ -61,6 +61,7 @@ The WebAssembly build reuses `equity.cpp`, `features.cpp`, `approx.cpp`, and `ha
 | `docs/poker.js` | Emscripten-generated JS glue (built by `make wasm`, committed). |
 | `docs/poker.wasm` | Emscripten-generated WASM binary (built by `make wasm`, committed). |
 | `docs/poker.data` | Emscripten-generated preload package containing the five weight files (~320 KB, built by `make wasm`, committed). |
+| `tests/test_wasm.mjs` | Runs the shipped web engine in Node and checks results and error messages (`make test-wasm`). |
 | `netlify.toml` | `publish = "docs"`, `command = ""`. Deploys the built site from `docs/`. |
 
 ### Training and evaluation scripts
