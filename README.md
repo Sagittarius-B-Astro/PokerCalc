@@ -76,6 +76,7 @@ The WebAssembly build reuses `equity.cpp`, `features.cpp`, `approx.cpp`, and `ha
 | File | Purpose |
 |---|---|
 | `tests/validate.cpp` | Correctness suite: exhaustive evaluator check, hand-written ordering checks, statistical coverage, variance reduction. Kept out of `src/` so the library stays free of test code. |
+| `tests/test_cli.py` | Checks that bad command-line options are rejected (`make test-cli`). |
 
 ### Documentation
 

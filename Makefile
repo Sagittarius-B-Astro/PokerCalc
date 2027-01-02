@@ -15,6 +15,9 @@ validate: tests/validate.cpp src/equity.cpp src/*.hpp
 test: validate
 	./validate
 
+test-cli: poker
+	python3 tests/test_cli.py ./poker
+
 clean:
 	rm -f poker validate
 
